@@ -1,29 +1,36 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import {
   Camera,
   useCameraDevice,
   useCameraPermission,
-  useObjectOutput,
-  isScannedCode,
+  useCodeScanner,
 } from 'react-native-vision-camera';
 
-function ScannerCameraView({ active, onBarcodeScanned }) {
+function ActiveScannerView({ active, onBarcodeScanned }) {
+  const { hasPermission, requestPermission } = useCameraPermission();
   const device = useCameraDevice('back');
 
-  const objectOutput = useObjectOutput({
-    types: ['ean-13', 'ean-8', 'upc-e', 'code-128'],
-    onObjectsScanned: (objects) => {
-      if (!active || !objects || objects.length === 0) return;
-      const codeObj = objects.find((obj) => isScannedCode(obj) && obj.value);
-      if (codeObj && codeObj.value) {
-        onBarcodeScanned(codeObj.value);
+  useEffect(() => {
+    if (active && !hasPermission) {
+      requestPermission();
+    }
+  }, [active, hasPermission, requestPermission]);
+
+  const codeScanner = useCodeScanner({
+    codeTypes: ['ean-13', 'ean-8', 'upc-a', 'upc-e', 'code-128'],
+    onCodeScanned: (codes) => {
+      if (!active || codes.length === 0) return;
+      const value = codes[0]?.value;
+      if (value) {
+        onBarcodeScanned(value);
       }
     },
   });
 
-  const outputs = useMemo(() => [objectOutput], [objectOutput]);
-
+  if (!hasPermission) {
+    return <Text style={styles.text}>Sem permissão para aceder à câmara.</Text>;
+  }
   if (!device) {
     return <Text style={styles.text}>Câmara não encontrada no dispositivo.</Text>;
   }
@@ -33,23 +40,19 @@ function ScannerCameraView({ active, onBarcodeScanned }) {
       style={StyleSheet.absoluteFill}
       device={device}
       isActive={active}
-      outputs={outputs}
+      codeScanner={codeScanner}
     />
   );
 }
 
 export default function BarcodeScannerModal({ visible, onClose, onBarcodeScanned }) {
-  const { hasPermission, requestPermission } = useCameraPermission();
   const [scanned, setScanned] = useState(false);
 
   useEffect(() => {
-    if (visible) {
-      setScanned(false);
-      if (!hasPermission) {
-        requestPermission();
-      }
-    }
-  }, [visible, hasPermission, requestPermission]);
+    if (visible) setScanned(false);
+  }, [visible]);
+
+  if (!visible) return null;
 
   const handleCode = (value) => {
     if (scanned) return;
@@ -57,17 +60,10 @@ export default function BarcodeScannerModal({ visible, onClose, onBarcodeScanned
     onBarcodeScanned(value);
   };
 
-  if (!visible) return null;
-
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={styles.container}>
-        {!hasPermission ? (
-          <Text style={styles.text}>Sem permissão para aceder à câmara.</Text>
-        ) : (
-          <ScannerCameraView active={visible && !scanned} onBarcodeScanned={handleCode} />
-        )}
-
+        <ActiveScannerView active={visible && !scanned} onBarcodeScanned={handleCode} />
         <View style={styles.overlay}>
           <Text style={styles.guideText}>Aponta para o código de barras do jogo</Text>
           <View style={styles.scanBox} />
