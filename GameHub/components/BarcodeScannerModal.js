@@ -1,15 +1,45 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import {
   Camera,
   useCameraDevice,
   useCameraPermission,
-  useCodeScanner,
+  useObjectOutput,
+  isScannedCode,
 } from 'react-native-vision-camera';
+
+function ScannerCameraView({ active, onBarcodeScanned }) {
+  const device = useCameraDevice('back');
+
+  const objectOutput = useObjectOutput({
+    types: ['ean-13', 'ean-8', 'upc-e', 'code-128'],
+    onObjectsScanned: (objects) => {
+      if (!active || !objects || objects.length === 0) return;
+      const codeObj = objects.find((obj) => isScannedCode(obj) && obj.value);
+      if (codeObj && codeObj.value) {
+        onBarcodeScanned(codeObj.value);
+      }
+    },
+  });
+
+  const outputs = useMemo(() => [objectOutput], [objectOutput]);
+
+  if (!device) {
+    return <Text style={styles.text}>Câmara não encontrada no dispositivo.</Text>;
+  }
+
+  return (
+    <Camera
+      style={StyleSheet.absoluteFill}
+      device={device}
+      isActive={active}
+      outputs={outputs}
+    />
+  );
+}
 
 export default function BarcodeScannerModal({ visible, onClose, onBarcodeScanned }) {
   const { hasPermission, requestPermission } = useCameraPermission();
-  const device = useCameraDevice('back');
   const [scanned, setScanned] = useState(false);
 
   useEffect(() => {
@@ -21,17 +51,11 @@ export default function BarcodeScannerModal({ visible, onClose, onBarcodeScanned
     }
   }, [visible, hasPermission, requestPermission]);
 
-  const codeScanner = useCodeScanner({
-    codeTypes: ['ean-13', 'ean-8', 'upc-a', 'upc-e'],
-    onCodeScanned: (codes) => {
-      if (scanned || codes.length === 0) return;
-      const value = codes[0]?.value;
-      if (value) {
-        setScanned(true);
-        onBarcodeScanned(value);
-      }
-    },
-  });
+  const handleCode = (value) => {
+    if (scanned) return;
+    setScanned(true);
+    onBarcodeScanned(value);
+  };
 
   if (!visible) return null;
 
@@ -40,15 +64,8 @@ export default function BarcodeScannerModal({ visible, onClose, onBarcodeScanned
       <View style={styles.container}>
         {!hasPermission ? (
           <Text style={styles.text}>Sem permissão para aceder à câmara.</Text>
-        ) : !device ? (
-          <Text style={styles.text}>Câmara não encontrada no dispositivo.</Text>
         ) : (
-          <Camera
-            style={StyleSheet.absoluteFill}
-            device={device}
-            isActive={visible && !scanned}
-            codeScanner={codeScanner}
-          />
+          <ScannerCameraView active={visible && !scanned} onBarcodeScanned={handleCode} />
         )}
 
         <View style={styles.overlay}>
