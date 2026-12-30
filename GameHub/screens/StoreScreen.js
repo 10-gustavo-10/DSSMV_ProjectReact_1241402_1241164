@@ -5,6 +5,7 @@ import {
   FlatList,
   TextInput,
   TouchableOpacity,
+  ScrollView,
   ActivityIndicator,
   StyleSheet,
 } from 'react-native';
@@ -14,6 +15,9 @@ import GameCard from '../components/GameCard';
 import AppButton from '../components/AppButton';
 import { colors } from '../components/theme';
 
+const getEffectivePrice = (g) =>
+  g.on_sale && g.promo_price != null ? Number(g.promo_price) : Number(g.price);
+
 const StoreScreen = () => {
   const dispatch = useDispatch();
   const profile = useSelector((s) => s.profile);
@@ -21,20 +25,36 @@ const StoreScreen = () => {
 
   const [filterText, setFilterText] = useState('');
   const [onlyPromo, setOnlyPromo] = useState(false);
+  const [sortBy, setSortBy] = useState('none'); // 'none' | 'az' | 'priceAsc' | 'priceDesc'
 
   useEffect(() => {
     dispatch(fetchGames());
   }, [dispatch]);
 
   const filteredGames = useMemo(() => {
-    return data.filter((g) => {
+    const list = data.filter((g) => {
       const matchesText = g.title
         .toLowerCase()
         .includes(filterText.trim().toLowerCase());
       const matchesPromo = onlyPromo ? !!g.on_sale : true;
       return matchesText && matchesPromo;
     });
-  }, [data, filterText, onlyPromo]);
+
+    if (sortBy === 'az') {
+      return [...list].sort((a, b) => a.title.localeCompare(b.title));
+    }
+    if (sortBy === 'priceAsc') {
+      return [...list].sort(
+        (a, b) => getEffectivePrice(a) - getEffectivePrice(b),
+      );
+    }
+    if (sortBy === 'priceDesc') {
+      return [...list].sort(
+        (a, b) => getEffectivePrice(b) - getEffectivePrice(a),
+      );
+    }
+    return list;
+  }, [data, filterText, onlyPromo, sortBy]);
 
   const open = (game) => {
     dispatch(selectGame(game));
@@ -47,6 +67,9 @@ const StoreScreen = () => {
   };
 
   const isManager = profile === 'manager';
+
+  const toggleSort = (mode) =>
+    setSortBy((prev) => (prev === mode ? 'none' : mode));
 
   return (
     <View style={styles.container}>
@@ -80,8 +103,11 @@ const StoreScreen = () => {
         placeholderTextColor={colors.sub}
       />
 
-      {/* Chips de filtro */}
-      <View style={styles.chipsRow}>
+      {/* Chips de filtro e ordenação */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipsRow}>
         <TouchableOpacity
           style={[styles.chip, !onlyPromo && styles.chipActive]}
           onPress={() => setOnlyPromo(false)}>
@@ -89,6 +115,7 @@ const StoreScreen = () => {
             Todos ({data.length})
           </Text>
         </TouchableOpacity>
+
         <TouchableOpacity
           style={[styles.chip, onlyPromo && styles.chipActive]}
           onPress={() => setOnlyPromo(true)}>
@@ -96,7 +123,43 @@ const StoreScreen = () => {
             Promoções
           </Text>
         </TouchableOpacity>
-      </View>
+
+        <TouchableOpacity
+          style={[styles.chip, sortBy === 'az' && styles.chipSortActive]}
+          onPress={() => toggleSort('az')}>
+          <Text
+            style={[
+              styles.chipText,
+              sortBy === 'az' && styles.chipTextActive,
+            ]}>
+            A–Z
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.chip, sortBy === 'priceAsc' && styles.chipSortActive]}
+          onPress={() => toggleSort('priceAsc')}>
+          <Text
+            style={[
+              styles.chipText,
+              sortBy === 'priceAsc' && styles.chipTextActive,
+            ]}>
+            Preço ↑
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.chip, sortBy === 'priceDesc' && styles.chipSortActive]}
+          onPress={() => toggleSort('priceDesc')}>
+          <Text
+            style={[
+              styles.chipText,
+              sortBy === 'priceDesc' && styles.chipTextActive,
+            ]}>
+            Preço ↓
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
 
       {isManager ? (
         <AppButton
@@ -193,7 +256,8 @@ const styles = StyleSheet.create({
   chipsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 6,
+    paddingBottom: 8,
+    alignItems: 'center',
   },
   chip: {
     backgroundColor: colors.card,
@@ -206,6 +270,10 @@ const styles = StyleSheet.create({
   chipActive: {
     backgroundColor: colors.primary,
     borderColor: colors.primary,
+  },
+  chipSortActive: {
+    backgroundColor: '#018786',
+    borderColor: colors.accent,
   },
   chipText: { color: colors.sub, fontSize: 13, fontWeight: '600' },
   chipTextActive: { color: '#fff' },

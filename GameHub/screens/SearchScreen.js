@@ -5,6 +5,7 @@ import {
   TextInput,
   FlatList,
   Image,
+  TouchableOpacity,
   ActivityIndicator,
   Alert,
   StyleSheet,
@@ -69,14 +70,24 @@ const SearchScreen = () => {
     <View style={styles.container}>
       <Text style={styles.title}>Pesquisar na RAWG</Text>
 
-      <TextInput
-        style={styles.input}
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Nome do jogo"
-        placeholderTextColor={colors.sub}
-        onSubmitEditing={() => dispatch(searchGames(query))}
-      />
+      <View style={styles.inputWrapper}>
+        <TextInput
+          style={styles.input}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Nome do jogo"
+          placeholderTextColor={colors.sub}
+          onSubmitEditing={() => dispatch(searchGames(query))}
+        />
+        {query.length > 0 ? (
+          <TouchableOpacity
+            style={styles.clearBtn}
+            onPress={() => setQuery('')}
+            accessibilityLabel="Limpar pesquisa">
+            <Text style={styles.clearText}>✕</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       <View style={styles.buttonRow}>
         <View style={styles.buttonHalf}>
@@ -150,13 +161,32 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginBottom: 8,
   },
-  input: {
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#2A2A3A',
-    color: '#fff',
     borderRadius: 10,
-    padding: 12,
     borderWidth: 1,
     borderColor: '#3C3C52',
+    paddingRight: 8,
+  },
+  input: {
+    flex: 1,
+    color: '#fff',
+    padding: 12,
+  },
+  clearBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#3C3C52',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clearText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: 'bold',
   },
   buttonRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   buttonHalf: { flex: 1 },
