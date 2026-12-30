@@ -1,13 +1,23 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, FlatList, Image, ActivityIndicator, Alert, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  FlatList,
+  Image,
+  ActivityIndicator,
+  Alert,
+  StyleSheet,
+} from 'react-native';
 import { useSelector, useDispatch } from '../context/hooks';
-import { searchGames, goBack } from '../context/Actions';
+import { searchGames, selectGame, navigate, goBack } from '../context/Actions';
 import AppButton from '../components/AppButton';
 import { colors } from '../components/theme';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
 
 const SearchScreen = () => {
   const dispatch = useDispatch();
+  const profile = useSelector((s) => s.profile);
   const { status, results, error } = useSelector((s) => s.search);
   const [query, setQuery] = useState('');
   const [scannerVisible, setScannerVisible] = useState(false);
@@ -18,13 +28,17 @@ const SearchScreen = () => {
     setScanningLookup(true);
 
     try {
-      const response = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode}`);
+      const response = await fetch(
+        `https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode}`,
+      );
       const data = await response.json();
-
       if (data.items && data.items.length > 0) {
         const rawTitle = data.items[0].title;
         const cleanTitle = rawTitle
-          .replace(/\(.*?\)|\[.*?\]|PS4|PS5|PlayStation 4|PlayStation 5|Xbox One|Xbox Series X|Nintendo Switch|Standard Edition|GOTY/gi, '')
+          .replace(
+            /\(.*?\)|\[.*?\]|PS4|PS5|PlayStation 4|PlayStation 5|Xbox One|Xbox Series X|Nintendo Switch|Standard Edition|GOTY/gi,
+            '',
+          )
           .trim();
 
         setQuery(cleanTitle);
@@ -32,14 +46,23 @@ const SearchScreen = () => {
       } else {
         Alert.alert(
           'Código não encontrado',
-          `O código ${barcode} não devolveu nenhum jogo. Tenta pesquisar pelo nome.`
+          `O código ${barcode} não devolveu nenhum jogo. Tenta pesquisar pelo nome.`,
         );
       }
     } catch (err) {
-      Alert.alert('Erro de ligação', 'Não foi possível consultar o código de barras.');
+      Alert.alert(
+        'Erro de ligação',
+        'Não foi possível consultar o código de barras.',
+      );
     } finally {
       setScanningLookup(false);
     }
+  };
+
+  const importToStore = (game) => {
+    // Passa o jogo vindo da RAWG (com _id: null para fazer POST)
+    dispatch(selectGame({ ...game, _id: null }));
+    dispatch(navigate('edit'));
   };
 
   return (
@@ -57,7 +80,10 @@ const SearchScreen = () => {
 
       <View style={styles.buttonRow}>
         <View style={styles.buttonHalf}>
-          <AppButton title="Pesquisar" onPress={() => dispatch(searchGames(query))} />
+          <AppButton
+            title="Pesquisar"
+            onPress={() => dispatch(searchGames(query))}
+          />
         </View>
         <View style={styles.buttonHalf}>
           <AppButton
@@ -69,10 +95,18 @@ const SearchScreen = () => {
       </View>
 
       {status === 'loading' || scanningLookup ? (
-        <ActivityIndicator color={colors.primary} size="large" />
+        <ActivityIndicator
+          color={colors.primary}
+          size="large"
+          style={{ marginVertical: 12 }}
+        />
       ) : null}
-      {status === 'empty' ? <Text style={styles.sub}>Nenhum jogo encontrado.</Text> : null}
-      {status === 'error' ? <Text style={[styles.sub, { color: colors.danger }]}>{error}</Text> : null}
+      {status === 'empty' ? (
+        <Text style={styles.sub}>Nenhum jogo encontrado.</Text>
+      ) : null}
+      {status === 'error' ? (
+        <Text style={[styles.sub, { color: colors.danger }]}>{error}</Text>
+      ) : null}
       {results.length ? <Text style={styles.sub}>Top Resultados:</Text> : null}
 
       <FlatList
@@ -80,8 +114,19 @@ const SearchScreen = () => {
         keyExtractor={(g, i) => String(g.rawg_id) + '_' + i}
         renderItem={({ item, index }) => (
           <View style={styles.item}>
-            {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.cover} /> : null}
-            <Text style={styles.name}>{index + 1}º {item.title}</Text>
+            {item.imageUrl ? (
+              <Image source={{ uri: item.imageUrl }} style={styles.cover} />
+            ) : null}
+            <Text style={styles.name}>
+              {index + 1}º {item.title}
+            </Text>
+            {profile === 'manager' ? (
+              <AppButton
+                title="+ Adicionar à Loja"
+                color={colors.accent}
+                onPress={() => importToStore(item)}
+              />
+            ) : null}
           </View>
         )}
       />
@@ -98,15 +143,34 @@ const SearchScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  title: { color: colors.text, fontSize: 20, fontWeight: 'bold', marginBottom: 8 },
-  input: { backgroundColor: '#2A2A3A', color: '#fff', borderRadius: 8, padding: 10 },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  title: {
+    color: colors.text,
+    fontSize: 22,
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  input: {
+    backgroundColor: '#2A2A3A',
+    color: '#fff',
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#3C3C52',
+  },
   buttonRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   buttonHalf: { flex: 1 },
   sub: { color: colors.sub, marginVertical: 8 },
-  item: { backgroundColor: colors.card, borderRadius: 8, padding: 8, marginBottom: 8 },
-  cover: { width: '100%', height: 130, borderRadius: 6, marginBottom: 6 },
-  name: { color: colors.text },
+  item: {
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#2C2C3E',
+  },
+  cover: { width: '100%', height: 140, borderRadius: 8, marginBottom: 8 },
+  name: { color: colors.text, fontWeight: 'bold', fontSize: 15, marginBottom: 4 },
 });
 
 export default SearchScreen;

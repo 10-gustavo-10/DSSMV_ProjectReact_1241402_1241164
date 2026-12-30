@@ -1,5 +1,13 @@
-import React, { useEffect } from 'react';
-import { View, Text, FlatList, ActivityIndicator, StyleSheet } from 'react-native';
+import React, { useEffect, useState, useMemo } from 'react';
+import {
+  View,
+  Text,
+  FlatList,
+  TextInput,
+  TouchableOpacity,
+  ActivityIndicator,
+  StyleSheet,
+} from 'react-native';
 import { useSelector, useDispatch } from '../context/hooks';
 import { fetchGames, navigate, selectGame, logout } from '../context/Actions';
 import GameCard from '../components/GameCard';
@@ -11,41 +19,199 @@ const StoreScreen = () => {
   const profile = useSelector((s) => s.profile);
   const { status, data, error } = useSelector((s) => s.games);
 
-  useEffect(() => { dispatch(fetchGames()); }, [dispatch]);
+  const [filterText, setFilterText] = useState('');
+  const [onlyPromo, setOnlyPromo] = useState(false);
 
-  const open = (game) => { dispatch(selectGame(game)); dispatch(navigate('detail')); };
-  const add = () => { dispatch(selectGame(null)); dispatch(navigate('edit')); };
+  useEffect(() => {
+    dispatch(fetchGames());
+  }, [dispatch]);
+
+  const filteredGames = useMemo(() => {
+    return data.filter((g) => {
+      const matchesText = g.title
+        .toLowerCase()
+        .includes(filterText.trim().toLowerCase());
+      const matchesPromo = onlyPromo ? !!g.on_sale : true;
+      return matchesText && matchesPromo;
+    });
+  }, [data, filterText, onlyPromo]);
+
+  const open = (game) => {
+    dispatch(selectGame(game));
+    dispatch(navigate('detail'));
+  };
+
+  const add = () => {
+    dispatch(selectGame(null));
+    dispatch(navigate('edit'));
+  };
+
+  const isManager = profile === 'manager';
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Catálogo GameHub</Text>
-      {profile === 'manager' ? <AppButton title="Adicionar Novo Jogo" color={colors.warn} onPress={add} /> : null}
-      {status === 'loading' ? <ActivityIndicator size="large" color={colors.primary} style={{ margin: 30 }} /> : null}
-      {status === 'error' ? (
-        <View><Text style={styles.error}>{error}</Text><AppButton title="Tentar novamente" onPress={() => dispatch(fetchGames())} /></View>
+      {/* Header compacto */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.title}>GameHub</Text>
+          <View
+            style={[
+              styles.profileBadge,
+              { backgroundColor: isManager ? colors.warn : colors.primary },
+            ]}>
+            <Text style={styles.profileBadgeText}>
+              {isManager ? 'GESTOR' : 'CLIENTE'}
+            </Text>
+          </View>
+        </View>
+        <TouchableOpacity
+          style={styles.logoutBtn}
+          onPress={() => dispatch(logout())}>
+          <Text style={styles.logoutText}>Sair</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Pesquisa rápida local */}
+      <TextInput
+        style={styles.searchInput}
+        value={filterText}
+        onChangeText={setFilterText}
+        placeholder="🔎 Filtrar catálogo..."
+        placeholderTextColor={colors.sub}
+      />
+
+      {/* Chips de filtro */}
+      <View style={styles.chipsRow}>
+        <TouchableOpacity
+          style={[styles.chip, !onlyPromo && styles.chipActive]}
+          onPress={() => setOnlyPromo(false)}>
+          <Text style={[styles.chipText, !onlyPromo && styles.chipTextActive]}>
+            Todos ({data.length})
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.chip, onlyPromo && styles.chipActive]}
+          onPress={() => setOnlyPromo(true)}>
+          <Text style={[styles.chipText, onlyPromo && styles.chipTextActive]}>
+            Promoções
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {isManager ? (
+        <AppButton
+          title="+ Adicionar Novo Jogo"
+          color={colors.warn}
+          onPress={add}
+        />
       ) : null}
-      {status === 'empty' ? <Text style={styles.sub}>Não há jogos na loja.</Text> : null}
+
+      {status === 'loading' ? (
+        <ActivityIndicator
+          size="large"
+          color={colors.primary}
+          style={{ margin: 30 }}
+        />
+      ) : null}
+
+      {status === 'error' ? (
+        <View>
+          <Text style={styles.error}>{error}</Text>
+          <AppButton
+            title="Tentar novamente"
+            onPress={() => dispatch(fetchGames())}
+          />
+        </View>
+      ) : null}
+
+      {status === 'empty' ||
+      (status === 'success' && filteredGames.length === 0) ? (
+        <Text style={styles.sub}>Nenhum jogo encontrado.</Text>
+      ) : null}
+
       <FlatList
-        data={data}
+        data={filteredGames}
         keyExtractor={(g) => String(g._id)}
         numColumns={2}
+        contentContainerStyle={{ paddingBottom: 10 }}
         renderItem={({ item }) => <GameCard game={item} onPress={open} />}
         refreshing={status === 'loading'}
         onRefresh={() => dispatch(fetchGames())}
       />
+
       <View style={styles.bar}>
-        <AppButton title="Pesquisar (RAWG)" onPress={() => dispatch(navigate('search'))} />
-        <AppButton title="Sair" color="#444" onPress={() => dispatch(logout())} />
+        <AppButton
+          title="Pesquisar na RAWG / Scan Código"
+          onPress={() => dispatch(navigate('search'))}
+        />
       </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 10 },
-  title: { color: colors.text, fontSize: 22, fontWeight: 'bold', marginBottom: 6 },
+  container: { flex: 1, padding: 12, backgroundColor: colors.bg },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  title: { color: colors.text, fontSize: 26, fontWeight: 'bold' },
+  profileBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginTop: 4,
+  },
+  profileBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: 'bold',
+    letterSpacing: 0.6,
+  },
+  logoutBtn: {
+    backgroundColor: '#2A2A3A',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#3C3C52',
+  },
+  logoutText: { color: colors.text, fontWeight: 'bold', fontSize: 13 },
+  searchInput: {
+    backgroundColor: colors.card,
+    color: colors.text,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#2C2C3E',
+    marginBottom: 8,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 6,
+  },
+  chip: {
+    backgroundColor: colors.card,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#2C2C3E',
+  },
+  chipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  chipText: { color: colors.sub, fontSize: 13, fontWeight: '600' },
+  chipTextActive: { color: '#fff' },
   sub: { color: colors.sub, textAlign: 'center', margin: 20 },
   error: { color: colors.danger, textAlign: 'center', margin: 10 },
   bar: { paddingTop: 4 },
 });
+
 export default StoreScreen;
