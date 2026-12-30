@@ -107,6 +107,7 @@ const StoreScreen = () => {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.chipsScroll}
         contentContainerStyle={styles.chipsRow}>
         <TouchableOpacity
           style={[styles.chip, !onlyPromo && styles.chipActive]}
@@ -193,6 +194,7 @@ const StoreScreen = () => {
       ) : null}
 
       <FlatList
+        style={{ flex: 1 }}
         data={filteredGames}
         keyExtractor={(g) => String(g._id)}
         numColumns={2}
@@ -253,10 +255,15 @@ const styles = StyleSheet.create({
     borderColor: '#2C2C3E',
     marginBottom: 8,
   },
+  chipsScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+    height: 44,
+    marginBottom: 8,
+  },
   chipsRow: {
     flexDirection: 'row',
     gap: 8,
-    paddingBottom: 8,
     alignItems: 'center',
   },
   chip: {

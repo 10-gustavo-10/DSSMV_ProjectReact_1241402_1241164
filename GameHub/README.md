@@ -1,97 +1,39 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# GameHub
 
-# Getting Started
+Aplicação móvel desenvolvida em **React Native** para gestão e consulta de um catálogo de videojogos, com perfis diferenciados (**Cliente** e **Gestor**), integração com APIs externas e persistência de dados na cloud.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Funcionalidades
 
-## Step 1: Start Metro
+* **Autenticação por perfis (`WelcomeScreen`):**
+    * **Cliente:** Consulta o catálogo, filtra/ordena jogos e realiza compras (com redução automática de stock e pop-up de confirmação).
+    * **Gestor (protegido por PIN):** Adiciona, edita e elimina jogos no catálogo, com validação de preço promocional (`promo_price < price`), pré-visualização da capa e proteção contra duplo clique ao guardar.
+* **Catálogo com filtros e ordenação (`StoreScreen`):**
+    * Pesquisa rápida local, filtros (`Todos` e `Promoções`) e ordenação (`A–Z`, `Preço ↑`, `Preço ↓`).
+    * Cartões com badges visuais (`PROMO` e `ESGOTADO`), preço antigo riscado e indicador de stock por cores no ecrã de detalhes.
+* **Pesquisa externa na RAWG (`SearchScreen`):**
+    * Pesquisa de jogos em tempo real através da API da **RAWG** (com *fallback* automático para dados locais em caso de falha de rede).
+    * Botão **`+ Adicionar à Loja`** para o Gestor importar resultados diretamente para o formulário de criação.
+    * Botão **`✕`** para limpeza rápida do campo de pesquisa.
+* **Leitor de Códigos de Barras (`BarcodeScannerModal`):**
+    * Integração nativa com `react-native-vision-camera` para ler códigos de barras, consultar a API `upcitemdb` e pesquisar o jogo automaticamente na RAWG.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Arquitetura (Flux)
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+O projeto segue o padrão **Flux**, centralizando todo o estado global e a navegação sem recorrer a bibliotecas externas de routing:
 
-```sh
-# Using npm
-npm start
+* **`context/AppProvider.js`:** Store global com `Context API` + `useReducer`, suportando *thunks* (ações assíncronas).
+* **`context/Reducer.js`:** Gestão imutável do estado e **navegação em pilha (`stack`)** (`SET_PROFILE`, `NAVIGATE`, `GO_BACK`, `LOGOUT`).
+* **`context/Actions.js`:** Criadores de ações síncronas e assíncronas (CRUD, pesquisa RAWG, navegação e *toasts* de feedback).
+* **`screens/Screen.js`:** Renderiza o ecrã no topo da `stack` e interceta o botão físico *Voltar* do Android (`BackHandler`).
+* **`services/restdbApi.js`:** Comunicação CRUD com o **RestDB** com fila de pedidos (`enqueue`) para evitar erros de limite de requisições (`HTTP 429`).
 
-# OR using Yarn
-yarn start
-```
+## Estrutura de Pastas
 
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+```text
+GameHub/
+├── components/     # GameCard, AppButton, BarcodeScannerModal, theme
+├── context/        # AppProvider, Reducer, Actions, hooks
+├── screens/        # Welcome, Store, Detail, Edit, Search, Screen
+├── services/       # restdbApi, rawgApi, mockData
+├── config.example.js
+└── App.js
