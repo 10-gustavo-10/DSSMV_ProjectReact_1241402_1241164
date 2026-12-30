@@ -1,10 +1,12 @@
-// Cliente REST do RestDB (coleção "games"). Equivale ao RestDbClient + RestDbApi do Android.
+// Cliente REST do RestDB (coleções "games" e "requests").
 import config from '../config';
 import { mockGames } from './mockData';
 
 const MIN_INTERVAL_MS = 1100;           // o RestDB limita o nº de pedidos por segundo
 const RETRY_WAITS_MS = [1500, 3000, 4500]; // esperas em caso de HTTP 429
 const TIMEOUT_MS = 15000;
+
+let mockRequests = [];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -46,7 +48,7 @@ const request = (method, path, body) =>
       }
       if (res.status === 429) { throw new Error('Demasiados pedidos. Tente mais tarde.'); }
       if (res.status === 401 || res.status === 403) { throw new Error('Chave da API inválida.'); }
-      if (res.status === 404) { throw new Error('Jogo não encontrado.'); }
+      if (res.status === 404) { throw new Error('Registo não encontrado.'); }
       if (!res.ok) { throw new Error('Erro do servidor (' + res.status + ').'); }
       const text = await res.text();
       return text ? JSON.parse(text) : null;
@@ -54,11 +56,12 @@ const request = (method, path, body) =>
   });
 
 // O _id vai no URL e é gerido pelo servidor: não segue no corpo.
-const withoutId = (game) => {
-  const { _id, ...rest } = game;
+const withoutId = (obj) => {
+  const { _id, ...rest } = obj;
   return rest;
 };
 
+// --- Jogos (games) ---
 export const getGames = async () => {
   if (config.USE_MOCK) { return mockGames; }
   return request('GET', 'games');
@@ -66,3 +69,24 @@ export const getGames = async () => {
 export const createGame = (game) => request('POST', 'games', withoutId(game));
 export const updateGame = (game) => request('PUT', 'games/' + game._id, withoutId(game));
 export const deleteGame = (id) => request('DELETE', 'games/' + id);
+
+// --- Pedidos de clientes (requests) ---
+export const getRequests = async () => {
+  if (config.USE_MOCK) { return mockRequests; }
+  return request('GET', 'requests');
+};
+export const createRequest = async (req) => {
+  if (config.USE_MOCK) {
+    const created = { ...withoutId(req), _id: 'mock_req_' + Date.now() };
+    mockRequests = [created, ...mockRequests];
+    return created;
+  }
+  return request('POST', 'requests', withoutId(req));
+};
+export const deleteRequest = async (id) => {
+  if (config.USE_MOCK) {
+    mockRequests = mockRequests.filter((r) => r._id !== id);
+    return null;
+  }
+  return request('DELETE', 'requests/' + id);
+};

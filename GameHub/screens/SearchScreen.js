@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,14 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useSelector, useDispatch } from '../context/hooks';
-import { searchGames, selectGame, navigate, goBack } from '../context/Actions';
+import {
+  searchGames,
+  fetchRequests,
+  createRequest,
+  selectGame,
+  navigate,
+  goBack,
+} from '../context/Actions';
 import AppButton from '../components/AppButton';
 import { colors } from '../components/theme';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
@@ -19,10 +26,22 @@ import BarcodeScannerModal from '../components/BarcodeScannerModal';
 const SearchScreen = () => {
   const dispatch = useDispatch();
   const profile = useSelector((s) => s.profile);
+  const storeGames = useSelector((s) => s.games.data);
+  const requests = useSelector((s) => s.requests.data);
+  const requestsStatus = useSelector((s) => s.requests.status);
   const { status, results, error } = useSelector((s) => s.search);
   const [query, setQuery] = useState('');
   const [scannerVisible, setScannerVisible] = useState(false);
   const [scanningLookup, setScanningLookup] = useState(false);
+  const [requestingId, setRequestingId] = useState(null);
+
+  const isManager = profile === 'manager';
+
+  useEffect(() => {
+    if (requestsStatus === 'idle') {
+      dispatch(fetchRequests());
+    }
+  }, [dispatch, requestsStatus]);
 
   const handleBarcodeScanned = async (barcode) => {
     setScannerVisible(false);
@@ -64,6 +83,18 @@ const SearchScreen = () => {
     // Passa o jogo vindo da RAWG (com _id: null para fazer POST)
     dispatch(selectGame({ ...game, _id: null }));
     dispatch(navigate('edit'));
+  };
+
+  const requestForStore = async (game) => {
+    if (requestingId !== null) {
+      return;
+    }
+    setRequestingId(game.rawg_id);
+    try {
+      await dispatch(createRequest(game));
+    } finally {
+      setRequestingId(null);
+    }
   };
 
   return (
@@ -121,25 +152,67 @@ const SearchScreen = () => {
       {results.length ? <Text style={styles.sub}>Top Resultados:</Text> : null}
 
       <FlatList
+        style={{ flex: 1 }}
         data={results}
         keyExtractor={(g, i) => String(g.rawg_id) + '_' + i}
-        renderItem={({ item, index }) => (
-          <View style={styles.item}>
-            {item.imageUrl ? (
-              <Image source={{ uri: item.imageUrl }} style={styles.cover} />
-            ) : null}
-            <Text style={styles.name}>
-              {index + 1}º {item.title}
-            </Text>
-            {profile === 'manager' ? (
-              <AppButton
-                title="+ Adicionar à Loja"
-                color={colors.accent}
-                onPress={() => importToStore(item)}
-              />
-            ) : null}
-          </View>
-        )}
+        renderItem={({ item, index }) => {
+          const id = Number(item.rawg_id);
+          const inStore =
+            id > 0 && storeGames.some((g) => Number(g.rawg_id) === id);
+          const alreadyRequested =
+            id > 0 && requests.some((r) => Number(r.rawg_id) === id);
+
+          return (
+            <View style={styles.item}>
+              {item.imageUrl ? (
+                <Image source={{ uri: item.imageUrl }} style={styles.cover} />
+              ) : null}
+              <Text style={styles.name}>
+                {index + 1}º {item.title}
+              </Text>
+
+              {isManager ? (
+                <View>
+                  {inStore ? (
+                    <Text style={[styles.hintText, { color: colors.accent }]}>
+                      Já existe no catálogo da loja
+                    </Text>
+                  ) : alreadyRequested ? (
+                    <Text style={[styles.hintText, { color: colors.warn }]}>
+                      Pedido por um cliente
+                    </Text>
+                  ) : null}
+                  <AppButton
+                    title="+ Adicionar à Loja"
+                    color={colors.accent}
+                    onPress={() => importToStore(item)}
+                  />
+                </View>
+              ) : inStore ? (
+                <View style={[styles.statusBadge, styles.inStoreBadge]}>
+                  <Text style={styles.inStoreText}>
+                    Já disponível na loja
+                  </Text>
+                </View>
+              ) : alreadyRequested ? (
+                <View style={[styles.statusBadge, styles.requestedBadge]}>
+                  <Text style={styles.requestedText}>Pedido já enviado</Text>
+                </View>
+              ) : (
+                <AppButton
+                  title={
+                    requestingId === item.rawg_id
+                      ? 'A enviar pedido...'
+                      : 'Pedir para a Loja'
+                  }
+                  color={colors.warn}
+                  disabled={requestingId !== null}
+                  onPress={() => requestForStore(item)}
+                />
+              )}
+            </View>
+          );
+        }}
       />
 
       <AppButton title="Voltar" color="#444" onPress={() => dispatch(goBack())} />
@@ -201,6 +274,24 @@ const styles = StyleSheet.create({
   },
   cover: { width: '100%', height: 140, borderRadius: 8, marginBottom: 8 },
   name: { color: colors.text, fontWeight: 'bold', fontSize: 15, marginBottom: 4 },
+  hintText: { fontSize: 12, fontWeight: '600', marginBottom: 4 },
+  statusBadge: {
+    borderRadius: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginVertical: 6,
+    borderWidth: 1,
+  },
+  inStoreBadge: {
+    backgroundColor: 'rgba(3, 218, 197, 0.12)',
+    borderColor: colors.accent,
+  },
+  inStoreText: { color: colors.accent, fontWeight: 'bold', fontSize: 14 },
+  requestedBadge: {
+    backgroundColor: 'rgba(255, 152, 0, 0.12)',
+    borderColor: colors.warn,
+  },
+  requestedText: { color: colors.warn, fontWeight: 'bold', fontSize: 14 },
 });
 
 export default SearchScreen;

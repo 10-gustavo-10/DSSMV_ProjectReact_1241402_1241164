@@ -9,7 +9,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useSelector, useDispatch } from '../context/hooks';
-import { saveGame, setMessage, goBack } from '../context/Actions';
+import { saveGame, deleteRequest, setMessage, goBack } from '../context/Actions';
 import AppButton from '../components/AppButton';
 import { colors } from '../components/theme';
 
@@ -17,6 +17,7 @@ import { colors } from '../components/theme';
 const EditGameScreen = () => {
   const dispatch = useDispatch();
   const game = useSelector((s) => s.selectedGame);
+  const requests = useSelector((s) => s.requests.data);
   const isEditing = !!(game && game._id);
 
   const [title, setTitle] = useState(game ? game.title : '');
@@ -70,8 +71,11 @@ const EditGameScreen = () => {
       return;
     }
 
+    // Não envia _requestId para a coleção "games"
+    const { _requestId, ...baseGame } = game || { _id: null, rawg_id: 0 };
+
     const toSave = {
-      ...(game || { _id: null, rawg_id: 0 }),
+      ...baseGame,
       title: title.trim(),
       price: p,
       stock: s,
@@ -80,10 +84,22 @@ const EditGameScreen = () => {
       promo_price: pp,
     };
 
+    const pendingRequest = !isEditing
+      ? requests.find(
+          (r) =>
+            (_requestId && r._id === _requestId) ||
+            (Number(toSave.rawg_id) > 0 &&
+              Number(r.rawg_id) === Number(toSave.rawg_id)),
+        )
+      : null;
+
     setSaving(true);
     try {
       const ok = await dispatch(saveGame(toSave));
       if (ok) {
+        if (pendingRequest) {
+          await dispatch(deleteRequest(pendingRequest._id, true));
+        }
         dispatch(goBack());
       }
     } finally {

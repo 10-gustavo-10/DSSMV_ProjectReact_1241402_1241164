@@ -16,6 +16,11 @@ export const GAME_REMOVED = 'GAME_REMOVED';
 export const SEARCH_LOADING = 'SEARCH_LOADING';
 export const SEARCH_SUCCESS = 'SEARCH_SUCCESS';
 export const SEARCH_ERROR = 'SEARCH_ERROR';
+export const REQUESTS_LOADING = 'REQUESTS_LOADING';
+export const REQUESTS_SUCCESS = 'REQUESTS_SUCCESS';
+export const REQUESTS_ERROR = 'REQUESTS_ERROR';
+export const REQUEST_ADDED = 'REQUEST_ADDED';
+export const REQUEST_REMOVED = 'REQUEST_REMOVED';
 export const SET_MESSAGE = 'SET_MESSAGE';
 export const CLEAR_MESSAGE = 'CLEAR_MESSAGE';
 
@@ -31,7 +36,7 @@ export const clearMessage = () => ({ type: CLEAR_MESSAGE });
 // ---------- actions assíncronas (CRUD RestDB) ----------
 const errText = (e) => (e && e.message) || 'Erro desconhecido';
 
-// READ
+// READ games
 export const fetchGames = () => async (dispatch) => {
   console.log('Action: fetchGames');
   dispatch({ type: GAMES_LOADING });
@@ -66,7 +71,7 @@ export const buyGame = (game) => async (dispatch) => {
   await dispatch(saveGame({ ...game, stock: game.stock - 1 }));
 };
 
-// DELETE
+// DELETE game
 export const deleteGame = (game) => async (dispatch) => {
   console.log('Action: deleteGame');
   if (String(game._id).startsWith('mock_')) {
@@ -84,7 +89,55 @@ export const deleteGame = (game) => async (dispatch) => {
   }
 };
 
-// Pesquisa RAWG (com alternativa local, tal como na versão Android)
+// READ requests (pedidos de clientes)
+export const fetchRequests = () => async (dispatch) => {
+  console.log('Action: fetchRequests');
+  dispatch({ type: REQUESTS_LOADING });
+  try {
+    const requests = await restdb.getRequests();
+    dispatch({ type: REQUESTS_SUCCESS, payload: { requests } });
+  } catch (e) {
+    dispatch({ type: REQUESTS_ERROR, payload: { error: errText(e) } });
+  }
+};
+
+// CREATE request (cliente pede um jogo encontrado na RAWG)
+export const createRequest = (game) => async (dispatch) => {
+  console.log('Action: createRequest');
+  try {
+    const saved = await restdb.createRequest({
+      rawg_id: Number(game.rawg_id) || 0,
+      title: game.title,
+      imageUrl: game.imageUrl || null,
+    });
+    dispatch({ type: REQUEST_ADDED, payload: { request: saved } });
+    dispatch(setMessage('Pedido enviado ao gestor!'));
+    return true;
+  } catch (e) {
+    dispatch(setMessage(errText(e), true));
+    return false;
+  }
+};
+
+// DELETE request (gestor dispensa ou conclui o pedido)
+export const deleteRequest = (id, silent = false) => async (dispatch) => {
+  console.log('Action: deleteRequest');
+  try {
+    await restdb.deleteRequest(id);
+    dispatch({ type: REQUEST_REMOVED, payload: { id } });
+    if (!silent) {
+      dispatch(setMessage('Pedido removido.'));
+    }
+    return true;
+  } catch (e) {
+    if (!silent) {
+      dispatch(setMessage(errText(e), true));
+    }
+    return false;
+  }
+};
+
+// Pesquisa RAWG (com alternativa local)
 export const searchGames = (query) => async (dispatch) => {
   console.log('Action: searchGames ' + query);
   dispatch({ type: SEARCH_LOADING });

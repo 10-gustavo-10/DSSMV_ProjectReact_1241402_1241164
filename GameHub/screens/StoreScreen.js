@@ -10,7 +10,13 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useSelector, useDispatch } from '../context/hooks';
-import { fetchGames, navigate, selectGame, logout } from '../context/Actions';
+import {
+  fetchGames,
+  fetchRequests,
+  navigate,
+  selectGame,
+  logout,
+} from '../context/Actions';
 import GameCard from '../components/GameCard';
 import AppButton from '../components/AppButton';
 import { colors } from '../components/theme';
@@ -22,6 +28,7 @@ const StoreScreen = () => {
   const dispatch = useDispatch();
   const profile = useSelector((s) => s.profile);
   const { status, data, error } = useSelector((s) => s.games);
+  const requestsCount = useSelector((s) => s.requests.data.length);
 
   const [filterText, setFilterText] = useState('');
   const [onlyPromo, setOnlyPromo] = useState(false);
@@ -29,6 +36,7 @@ const StoreScreen = () => {
 
   useEffect(() => {
     dispatch(fetchGames());
+    dispatch(fetchRequests());
   }, [dispatch]);
 
   const filteredGames = useMemo(() => {
@@ -163,11 +171,18 @@ const StoreScreen = () => {
       </ScrollView>
 
       {isManager ? (
-        <AppButton
-          title="+ Adicionar Novo Jogo"
-          color={colors.warn}
-          onPress={add}
-        />
+        <View style={styles.managerRow}>
+          <View style={styles.managerHalf}>
+            <AppButton title="+ Novo Jogo" color={colors.warn} onPress={add} />
+          </View>
+          <View style={styles.managerHalf}>
+            <AppButton
+              title={`Pedidos (${requestsCount})`}
+              color="#5e35b1"
+              onPress={() => dispatch(navigate('requests'))}
+            />
+          </View>
+        </View>
       ) : null}
 
       {status === 'loading' ? (
@@ -201,7 +216,10 @@ const StoreScreen = () => {
         contentContainerStyle={{ paddingBottom: 10 }}
         renderItem={({ item }) => <GameCard game={item} onPress={open} />}
         refreshing={status === 'loading'}
-        onRefresh={() => dispatch(fetchGames())}
+        onRefresh={() => {
+          dispatch(fetchGames());
+          dispatch(fetchRequests());
+        }}
       />
 
       <View style={styles.bar}>
@@ -284,6 +302,8 @@ const styles = StyleSheet.create({
   },
   chipText: { color: colors.sub, fontSize: 13, fontWeight: '600' },
   chipTextActive: { color: '#fff' },
+  managerRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  managerHalf: { flex: 1 },
   sub: { color: colors.sub, textAlign: 'center', margin: 20 },
   error: { color: colors.danger, textAlign: 'center', margin: 10 },
   bar: { paddingTop: 4 },

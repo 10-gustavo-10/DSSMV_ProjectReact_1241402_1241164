@@ -2,15 +2,18 @@
 import {
   SET_PROFILE, LOGOUT, NAVIGATE, GO_BACK, SELECT_GAME,
   GAMES_LOADING, GAMES_SUCCESS, GAMES_ERROR, GAME_UPSERTED, GAME_REMOVED,
-  SEARCH_LOADING, SEARCH_SUCCESS, SEARCH_ERROR, SET_MESSAGE, CLEAR_MESSAGE,
+  SEARCH_LOADING, SEARCH_SUCCESS, SEARCH_ERROR,
+  REQUESTS_LOADING, REQUESTS_SUCCESS, REQUESTS_ERROR, REQUEST_ADDED, REQUEST_REMOVED,
+  SET_MESSAGE, CLEAR_MESSAGE,
 } from './Actions';
 
 export const initialState = {
   profile: null,                 // 'client' | 'manager' | null
   stack: ['welcome'],            // pilha de ecrãs (navegação guardada no Store)
   selectedGame: null,
-  games: { status: 'idle', data: [], error: null },   // idle | loading | success | empty | error
+  games: { status: 'idle', data: [], error: null },      // idle | loading | success | empty | error
   search: { status: 'idle', results: [], error: null },
+  requests: { status: 'idle', data: [], error: null },
   message: null,                 // { text, isError }
 };
 
@@ -57,6 +60,24 @@ const reducer = (state = initialState, action) => {
     }
     case SEARCH_ERROR:
       return { ...state, search: { status: 'error', results: [], error: action.payload.error } };
+    case REQUESTS_LOADING:
+      return { ...state, requests: { ...state.requests, status: 'loading', error: null } };
+    case REQUESTS_SUCCESS: {
+      const data = action.payload.requests;
+      return { ...state, requests: { status: data.length ? 'success' : 'empty', data, error: null } };
+    }
+    case REQUESTS_ERROR:
+      return { ...state, requests: { ...state.requests, status: 'error', error: action.payload.error } };
+    case REQUEST_ADDED: {
+      const r = action.payload.request;
+      const exists = state.requests.data.some((x) => x._id === r._id);
+      const data = exists ? state.requests.data : [r, ...state.requests.data];
+      return { ...state, requests: { status: 'success', data, error: null } };
+    }
+    case REQUEST_REMOVED: {
+      const data = state.requests.data.filter((x) => x._id !== action.payload.id);
+      return { ...state, requests: { status: data.length ? 'success' : 'empty', data, error: null } };
+    }
     case SET_MESSAGE:
       return { ...state, message: action.payload };
     case CLEAR_MESSAGE:

@@ -10,6 +10,7 @@ import StoreScreen from './StoreScreen';
 import GameDetailScreen from './GameDetailScreen';
 import EditGameScreen from './EditGameScreen';
 import SearchScreen from './SearchScreen';
+import RequestsScreen from './RequestsScreen';
 
 const screens = {
   welcome: WelcomeScreen,
@@ -17,6 +18,7 @@ const screens = {
   detail: GameDetailScreen,
   edit: EditGameScreen,
   search: SearchScreen,
+  requests: RequestsScreen,
 };
 
 const Screen = () => {
